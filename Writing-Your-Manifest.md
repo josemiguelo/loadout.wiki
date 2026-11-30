@@ -16,29 +16,42 @@ objects, lists, consts, imports and calls.
 
 ## 1. The smallest possible loadout
 
-A loadout needs three things: a program, a way to install it, and a way to
-**prove it's there**. loadout already knows how dnf, brew, apt and friends
-install and check things, so all three fit in a few lines. `loadout repo init`
-writes the start of it for you:
+A loadout needs three things: a program, an installer that says how to
+install it, and a way to **prove it's there** (the installer's check, here).
+`loadout repo init` writes a start of all three:
+
+```ts
+// installers/brew.loadout.ts — how Homebrew works, described below
+import { installer } from "loadout";
+
+export const brewInstaller = installer("brew", {
+  neededBinary: "brew",
+  installCommand: "HOMEBREW_NO_ASK=1 brew install {packageName}",
+  checkCommand: "brew list --versions {packageName}",
+  upgradeCommand: "brew upgrade",
+});
+```
 
 ```ts
 // programs/cli.loadout.ts
-import { brewInstaller, dnfInstaller, program } from "loadout";
+import { program } from "loadout";
+import { brewInstaller } from "../installers/brew.loadout.ts";
 
 export const ripgrep = program("ripgrep", {
   description: "fast grep",
-  installWith: [dnfInstaller, brewInstaller],
+  installWith: [brewInstaller],
 });
 ```
 
 ```ts
 // machines/machines.loadout.ts — how THIS machine installs it
-import { dnfInstaller, machine } from "loadout";
+import { machine } from "loadout";
+import { brewInstaller } from "../installers/brew.loadout.ts";
 import type { Data } from "./data.ts";
 import { ripgrep } from "../programs/cli.loadout.ts";
 
 machine<Data>("laptop", {
-  install: [dnfInstaller(ripgrep)],
+  install: [brewInstaller(ripgrep)],
 });
 ```
 
@@ -57,93 +70,103 @@ machine says which one it uses, by calling that installer with it. Ask
 what a name means before trusting it:
 
 ```console
-$ loadout installer list dnf
-installer dnf  built-in
-  neededBinary        dnf
-  installCommand      sudo dnf install -y {packageName}
-  upgradeCommand      sudo dnf upgrade --refresh -y
-  checkCommand        rpm -q {packageName}
-  versionRegex        /([0-9]+\.[0-9][0-9.]*)/
-  allOutdatedCommand  dnf -q --cacheonly check-update | awk …
+$ loadout installer list brew
+installer brew
+  neededBinary    brew
+  installCommand  HOMEBREW_NO_ASK=1 brew install {packageName}
+  upgradeCommand  brew upgrade
+  checkCommand    brew list --versions {packageName}
+  versionRegex    /([0-9]+\.[0-9][0-9.]*)/
 ```
 
 The check is not decoration — it *is* the definition of "installed". The
-version in status is rpm's truth, not the binary's self-report.
+version in status is brew's truth, not the binary's self-report.
 
 What a machine installs is also its **membership**: a program it doesn't
 install simply isn't part of its loadout. One manifest serves machines with
 different subsets — no conditionals, no OS detection, just a line in the
 machine.
 
-## 2. Installers: the mechanics, shipped
+## 2. Installers: how a package manager works
 
 An **installer** is how to install, how to check, and how to ask what's
-newer, defined once with `{packageName}` standing for the package id. Ten
-ship with loadout, and every file imports them from `"loadout"`, nothing
-to declare. In TypeScript each is its name in camelCase, then `Installer`
-(`brewCaskInstaller` is `brew-cask`); the CLI and the lock use their names:
+newer, defined once with `{packageName}` standing for the package id.
+**loadout ships none**: you declare the ones your machines use, and nothing
+about them is hidden. `loadout repo init` writes two to start from, brew and
+apt. This is the brew one:
 
-| Installer | What it is | `outdated` asks | `upgrade` |
-|---|---|---|---|
-| `dnfInstaller` | Fedora/RHEL packages | in one call | `sudo dnf upgrade --refresh -y` |
-| `dnfRepoInstaller` | a vendor rpm repository (`repofile`) | in one call | same as `dnf` |
-| `dnfCoprInstaller` | a COPR (`copr`) | in one call | same as `dnf` |
-| `brewInstaller` · `brewCaskInstaller` | Homebrew formulae and casks | in one call | `brew upgrade` · `brew upgrade --cask` |
-| `flatpakInstaller` | Flathub apps, user level | in one call | `flatpak --user update -y` |
-| `pacmanInstaller` | Arch packages | in one call (`checkupdates`, from pacman-contrib) | `sudo pacman -Syu --noconfirm` |
-| `omarchyInstaller` | Arch packages the Omarchy way (`omarchy pkg add`) | in one call (`checkupdates`) | `omarchy update -y` |
-| `omarchyAurInstaller` | AUR packages the Omarchy way (`omarchy pkg aur add`) | in one call (`yay -Qua`) | same as `omarchy` |
-| `aptInstaller` | Debian packages | not yet | `apt-get upgrade -y` |
+```ts
+import { installer } from "loadout";
 
-An installer reads the same way wherever it goes. In a program it's listed
-as it is (`installWith: [brewInstaller]`) or called with what that program's
-package needs (`omarchyInstaller({ packageName: "mise-bin" })`); in a machine
-it's called with the programs it installs (`brewInstaller(just, vim)`).
+// Homebrew, on macOS and Linux.
+export const brewInstaller = installer("brew", {
+  // The command that must exist before anything can be installed this way.
+  neededBinary: "brew",
 
-The `upgrade` column is one command per installer, with no package in it:
-`loadout installer upgrade dnf` moves everything dnf manages, and there is no way to
-ask for one package (see [the day page](A-Day-With-Loadout#acting-on-it)
-for why). Installers sharing a command run it once. An installer without
-an upgrade command still installs and checks; its rows just can't be
-selected for upgrading.
+  // Installs one package. HOMEBREW_NO_ASK keeps brew from stopping to ask.
+  installCommand: "HOMEBREW_NO_ASK=1 brew install {packageName}",
+
+  // Prints the installed version, and fails when the package isn't installed.
+  checkCommand: "brew list --versions {packageName}",
+
+  // Finds the version in what the commands print: the part in ( ) is kept.
+  // This is also the default, the first dotted number, so you can leave it out.
+  versionRegex: /([0-9]+\.[0-9][0-9.]*)/,
+
+  // Lists every outdated package, one "<package> <newer version>" line each.
+  // awk turns brew's "<package> (<old>) < <new>" lines into that, dropping a
+  // tap's prefix from the name.
+  listOutdatedCommand:
+    `HOMEBREW_NO_AUTO_UPDATE=1 brew outdated --verbose | awk '{name=$1; sub(/.*\\//, "", name); version=$NF; gsub(/[()]/, "", version); print name, version}'`,
+
+  // Upgrades everything installed this way, never a single package.
+  // Installers with the same upgradeCommand upgrade once.
+  upgradeCommand: "brew upgrade",
+});
+```
+
+Every setting is optional:
+
+| Setting | What it says |
+|---|---|
+| `neededBinary` | the command that must exist before installing this way |
+| `installCommand` | installs `{packageName}` |
+| `checkCommand` | prints the installed version; fails when it isn't installed |
+| `versionRegex` | finds the version, as its first group; the first dotted number when unset |
+| `listOutdatedCommand` | lists every outdated package, one `<package> <newer version>` line each |
+| `newerVersionCommand` | one package's newer version, for a tool that can't list them all |
+| `upgradeCommand` | upgrades everything installed this way |
+| `needsSudo` | its commands run sudo from inside without saying `sudo` |
+| `installerParams` | [values each program gives](#installers-that-need-a-value-per-program) |
+| `keepUnused` | why it stays although nothing uses it |
+
+Export each one and import it where it's used, like any declaration. In a
+program it's listed as it is (`installWith: [brewInstaller]`) or called with
+what that program's package needs (`brewInstaller({ packageName: "gh" })`);
+in a machine it's called with the programs it installs
+(`brewInstaller(just, vim)`). The CLI and the lock use its name, `brew`.
+
+`upgradeCommand` has no package in it: `loadout installer upgrade brew` moves
+everything brew manages, and there is no way to ask for one package (see
+[the day page](A-Day-With-Loadout#acting-on-it) for why). Installers with the
+same command run it once. An installer without one still installs and checks;
+its rows just can't be selected for upgrading.
+
+An installer's commands run in its file's folder, so a helper script can sit
+beside it, in `.loadout/`. Mechanisms of one tool (formulae and casks, say)
+are a function that returns `installer(…)` with what differs. The live repo
+declares brew, Omarchy and Flatpak installers that way
+([.dotfiles](https://github.com/josemiguelo/.dotfiles/tree/master/loadouts));
+the examples below use them, by name.
 
 ```sh
-loadout installer list          # what's available here, and where each came from
-loadout installer list dnf      # the exact commands that will run
+loadout installer list          # the installers this repo declares
+loadout installer list brew     # the exact commands that will run
 ```
 
 Your repo says *which programs* you want and *where each machine gets
 them*. Nothing is detected: loadout never picks an installer for you — the
 machine does, always.
-
-### Declaring your own
-
-Declare an installer when one isn't shipped, or when a shipped one is
-wrong for your machines. One with the same name as a built-in **replaces**
-it outright (not setting by setting). Its commands run in its own folder,
-so a helper script can sit right beside it, in `.loadout/`:
-
-```ts
-import { installer } from "loadout";
-
-// flatpaks system-wide instead of per user
-installer("flatpak", {
-  neededBinary: "flatpak",
-  installCommand: "flatpak install --system -y flathub {packageName}",
-  upgradeCommand: "flatpak update --system -y",
-  checkCommand: "flatpak info --system {packageName}",
-  versionRegex: /Version: ([0-9][0-9.]*)/,
-});
-```
-
-A reference is its name, so every file keeps importing `flatpakInstaller` from
-`"loadout"` and gets yours. `versionRegex` reads the version as its first
-group and defaults to the first dotted number, so most installers never
-set it. `loadout program explain <program>` always says which one won:
-`[installer: flatpak (built-in)]` or `[installer: flatpak (repo)]`. Live,
-an installer of your own beside its scripts:
-[.homebrew/](https://github.com/josemiguelo/.dotfiles/tree/master/loadouts/private_dot_config/.homebrew)
-(`brew-tap`).
 
 ### What must come first: `needs`
 
@@ -158,7 +181,8 @@ omarchyInstaller.needs(omarchyPackageLists);
 flatpakInstaller.needs(flathubRemote);
 ```
 
-It works on built-ins too, without redefining them. The needed program
+It's said apart from the installer so that the installer's file imports no
+program, which would make an import cycle. The needed program
 must be installed on the machine like any other (a machine that installs
 through brew installs `setup-brew` too), and it's exempt from its own
 installer's rule: `flathub-remote` is itself installed with `flatpakInstaller`.
@@ -174,7 +198,9 @@ it first may install through it too:
 
 ```ts
 // loadouts/private_dot_local/share/.flatpak.loadout.ts
-import { flatpakInstaller, omarchyInstaller, program } from "loadout";
+import { program } from "loadout";
+import { flatpakInstaller } from "../../.installers/flatpak.loadout.ts";
+import { omarchyInstaller } from "../../.installers/omarchy.loadout.ts";
 
 export const flatpakProgram = program("flatpak", {
   description: "flatpak app runtime",
@@ -237,7 +263,7 @@ brewInstaller.needs(setupBrew);
 
 Every command that goes through `brew` (installs, checks, `machine outdated`,
 `upgrade`) then runs with that folder first on PATH, on the machines that
-install `setup-brew` that way, so the built-in brew installers work on a
+install `setup-brew` that way, so the brew installers work on a
 fresh machine:
 
 ```console
@@ -272,8 +298,8 @@ export const setupLibvirt = script("setup-libvirt", {
 ```
 
 `needsSudo: true` goes on a script, a way to install (it replaces its
-installer's), an installer or an outdated source. The built-in
-`omarchyInstaller` and `omarchyAurInstaller` already declare it. A step that needs
+installer's), an installer or an outdated source, as the live repo's
+Omarchy installers do. A step that needs
 sudo without saying so still works: it just asks in the middle of the run,
 when sudo wants the password again.
 
@@ -571,7 +597,7 @@ export const claude = program("claude", {
 — on a program, the module exports `newerVersion()`, the newest version
 when this one is behind (`undefined` otherwise), and `update()`, which
 updates that program alone, run as `loadout installer upgrade <program>`. A program
-in another language says it with `outdatedCommand` and `upgradeCommand`.
+in another language says it with `newerVersionCommand` and `upgradeCommand`.
 The clone-walking sources are thin wrappers over `clonesBehind()` and
 `fastForward()` from `"loadout/script"`: fetch every clone in parallel,
 report a row only when it is behind its remote tip, annotate with the
@@ -849,7 +875,9 @@ export const everydayCli = [yazi, fzf, starship, atuin, bat, eza, btop, fd, gitD
 
 ```ts
 // machines/profiles/omarchy.profile.loadout.ts
-import { brewInstaller, omarchyInstaller, profile } from "loadout";
+import { profile } from "loadout";
+import { brewInstaller } from "../../loadouts/.installers/brew.loadout.ts";
+import { omarchyInstaller } from "../../loadouts/.installers/omarchy.loadout.ts";
 import type { Data } from "../data.ts";
 import { everydayCli } from "./shared.loadout.ts";
 // … and the tools it names
@@ -1090,7 +1118,7 @@ even without an editor, and lists the ones that do:
 
 ```console
 $ loadout repo compile
-error: loadouts/private_dot_config/.ripgrep.loadout.ts:3,24: program 'ripgrep' has no setting 'install' (its settings: description, tags, dependsOn, installWith, versionCommand, versionRegex, searchPath, outdatedCommand, upgradeCommand, updates, canWait, keepUnused)
+error: loadouts/private_dot_config/.ripgrep.loadout.ts:3,24: program 'ripgrep' has no setting 'install' (its settings: description, tags, dependsOn, installWith, versionCommand, versionRegex, searchPath, newerVersionCommand, upgradeCommand, updates, canWait, keepUnused)
 ```
 
 `loadout repo init` sets it up: loadout's types are in

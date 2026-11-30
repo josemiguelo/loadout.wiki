@@ -55,13 +55,12 @@ git, no server, works offline. `loadout machine diff` lays the fleet side by sid
   import (`ripgrep`), so a misspelled name is an error in your editor
   before it's one in `loadout repo compile`, and go to definition finds where
   anything is declared.
-- **Mechanics ship with the tool; intent lives in your repo.** dnf, dnf-repo
-  (a vendor rpm repository), dnf-copr, brew, brew-cask, flatpak, apt,
-  pacman, omarchy and omarchy-aur are built in — how to install, how to
-  check, how to ask what's newer. Your repo says *which programs* and *which machine gets them from
-  where*. `loadout installer list` shows what a name means, and an installer
-  of your own with the same name replaces one. Built in is not detected:
-  nothing picks an installer for you.
+- **Installers are yours.** How to install, how to check and how to ask
+  what's newer is an `installer()` of a few settings, one per package manager
+  you use; loadout ships none, and `loadout repo init` writes two to start
+  from. Your repo says *which programs* and *which machine gets them from
+  where*. `loadout installer list` shows what a name means. Nothing is
+  detected: nothing picks an installer for you.
 - **Checks are the truth.** Success isn't an exit code — it's the check
   passing afterwards.
 - **Converging installs; upgrading is its own verb.** `machine new`

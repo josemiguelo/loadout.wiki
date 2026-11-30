@@ -312,10 +312,9 @@ A new tool crosses your feed. The loop, start to finish:
 
    Every current *and future* machine extending them now carries it. Then `loadout repo compile`.
 3. Trust nothing — `loadout program explain workmux` shows exactly what the engine
-   resolved (including whether its installer is one of loadout's built-ins or
-   your repo's own — `loadout installer list brew-tap` prints its commands
-   either way); `loadout program install workmux --dry-run` shows exactly what would
-   run.
+   resolved (`loadout installer list brew-tap` prints its installer's
+   commands); `loadout program install workmux --dry-run` shows exactly what
+   would run.
 
    ```console
    $ loadout program explain workmux
@@ -539,8 +538,8 @@ terminal (a pipe, cron).
 ## When the fleet needs a newer tool
 
 Raising `minLoadoutVersion` in the repo is how you roll the fleet forward
-deliberately — a repo that leans on a newer binary's built-in installers, or
-on any newer manifest feature, declares the floor in the same commit. A
+deliberately — a repo that leans on any newer
+manifest feature declares the floor in the same commit. A
 machine that pulls the new floor with an old binary refuses
 *everything* with one instruction — `run: loadout self upgrade` — and that
 command needs no repo, so it works even mid-refusal. A lock compiled by a

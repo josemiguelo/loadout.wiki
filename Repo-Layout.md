@@ -40,8 +40,10 @@ lib/                  helpers the scripts share
 `loadout repo init --configs <dir>` scaffolds the same shape, with a working
 example and one `machines/machines.loadout.ts` for profiles and machines;
 split it into a file per machine and per profile when it grows. Without
-`--configs`, a repo with no dotfiles keeps its manifests in `programs/`
-(what to install) and `maintenance/` (scripts). Either way, `repo init` writes
+`--configs`, a repo with no dotfiles keeps its manifests in `installers/`
+(how each package manager works), `programs/` (what to install) and
+`maintenance/` (scripts). With it, the installers are in
+`loadouts/.installers/`. Either way, `repo init` writes
 the `tsconfig.json` and `package.json` too.
 
 ## `loadout.ts`: the repo itself
@@ -88,8 +90,8 @@ repo({
 `repo()` takes nothing else: a setting it doesn't know is a compile error
 that lists the ones it does.
 
-The built-in installers need no declaring: `dnfInstaller`, `brewCaskInstaller` and the rest
-come from `"loadout"` like everything else in the SDK. The SDK is inside
+Installers are declarations like the rest, in your repo's files: loadout
+ships none. The SDK is inside
 loadout, and so is `"loadout/script"`, the scripts' SDK: loadout provides
 both whenever it runs your manifests or your scripts, so a repo always
 compiles against the loadout that reads it. Your editor gets their types
