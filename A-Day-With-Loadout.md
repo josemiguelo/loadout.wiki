@@ -292,22 +292,22 @@ A new tool crosses your feed. The loop, start to finish:
 
    ```ts
    import { program } from "loadout";
-   import { withBrewTap } from "../.homebrew/.homebrew.loadout.ts";
+   import { brewTap } from "../.homebrew/.homebrew.loadout.ts";
    import { tmux } from "../tmux/.tmux.loadout.ts";
 
    export const workmux = program("workmux", {
      description: "git worktrees + tmux windows for parallel agent sessions",
      dependsOn: [tmux],
-     canBeInstalled: [withBrewTap({ tap: "raine/workmux" })],
+     installWith: [brewTap({ tap: "raine/workmux" })],
    });
    ```
 2. Equip the fleet — install it in the profile(s) it belongs to
    ([`machines/profiles/`](https://github.com/josemiguelo/.dotfiles/tree/master/machines/profiles)):
-   add it to the `withBrewTap` call of `omarchy` and `macos` (your editor
+   add it to the `brewTap` call of `omarchy` and `macos` (your editor
    imports it as you type the name):
 
    ```ts
-   withBrewTap(workmux, terraform),
+   brewTap(workmux, terraform),
    ```
 
    Every current *and future* machine extending them now carries it. Then `loadout repo compile`.

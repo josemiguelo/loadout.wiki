@@ -23,22 +23,22 @@ writes the start of it for you:
 
 ```ts
 // programs/cli.loadout.ts
-import { program, withBrew, withDnf } from "loadout";
+import { brewInstaller, dnfInstaller, program } from "loadout";
 
 export const ripgrep = program("ripgrep", {
   description: "fast grep",
-  canBeInstalled: [withDnf, withBrew],
+  installWith: [dnfInstaller, brewInstaller],
 });
 ```
 
 ```ts
 // machines/machines.loadout.ts — how THIS machine installs it
-import { machine, withDnf } from "loadout";
+import { dnfInstaller, machine } from "loadout";
 import type { Data } from "./data.ts";
 import { ripgrep } from "../programs/cli.loadout.ts";
 
 machine<Data>("laptop", {
-  install: [withDnf(ripgrep)],
+  install: [dnfInstaller(ripgrep)],
 });
 ```
 
@@ -51,7 +51,7 @@ $ loadout machine status
 ```
 
 That's a working repo: `loadout machine status` observes it, `loadout
-machine new` converges it. A program's `canBeInstalled` lists the
+machine new` converges it. A program's `installWith` lists the
 installers it is *truthfully* available through — one way each — and the
 machine says which one it uses, by calling that installer with it. Ask
 what a name means before trusting it:
@@ -80,25 +80,25 @@ machine.
 An **installer** is how to install, how to check, and how to ask what's
 newer, defined once with `{packageName}` standing for the package id. Ten
 ship with loadout, and every file imports them from `"loadout"`, nothing
-to declare. In TypeScript they read as what they do, `with` and the name
-(`withBrewCask` is `brew-cask`); the CLI and the lock use their names:
+to declare. In TypeScript each is its name in camelCase, then `Installer`
+(`brewCaskInstaller` is `brew-cask`); the CLI and the lock use their names:
 
 | Installer | What it is | `outdated` asks | `upgrade` |
 |---|---|---|---|
-| `withDnf` | Fedora/RHEL packages | in one call | `sudo dnf upgrade --refresh -y` |
-| `withDnfRepo` | a vendor rpm repository (`repofile`) | in one call | same as `dnf` |
-| `withDnfCopr` | a COPR (`copr`) | in one call | same as `dnf` |
-| `withBrew` · `withBrewCask` | Homebrew formulae and casks | in one call | `brew upgrade` · `brew upgrade --cask` |
-| `withFlatpak` | Flathub apps, user level | in one call | `flatpak --user update -y` |
-| `withPacman` | Arch packages | in one call (`checkupdates`, from pacman-contrib) | `sudo pacman -Syu --noconfirm` |
-| `withOmarchy` | Arch packages the Omarchy way (`omarchy pkg add`) | in one call (`checkupdates`) | `omarchy update -y` |
-| `withOmarchyAur` | AUR packages the Omarchy way (`omarchy pkg aur add`) | in one call (`yay -Qua`) | same as `omarchy` |
-| `withApt` | Debian packages | not yet | `apt-get upgrade -y` |
+| `dnfInstaller` | Fedora/RHEL packages | in one call | `sudo dnf upgrade --refresh -y` |
+| `dnfRepoInstaller` | a vendor rpm repository (`repofile`) | in one call | same as `dnf` |
+| `dnfCoprInstaller` | a COPR (`copr`) | in one call | same as `dnf` |
+| `brewInstaller` · `brewCaskInstaller` | Homebrew formulae and casks | in one call | `brew upgrade` · `brew upgrade --cask` |
+| `flatpakInstaller` | Flathub apps, user level | in one call | `flatpak --user update -y` |
+| `pacmanInstaller` | Arch packages | in one call (`checkupdates`, from pacman-contrib) | `sudo pacman -Syu --noconfirm` |
+| `omarchyInstaller` | Arch packages the Omarchy way (`omarchy pkg add`) | in one call (`checkupdates`) | `omarchy update -y` |
+| `omarchyAurInstaller` | AUR packages the Omarchy way (`omarchy pkg aur add`) | in one call (`yay -Qua`) | same as `omarchy` |
+| `aptInstaller` | Debian packages | not yet | `apt-get upgrade -y` |
 
 An installer reads the same way wherever it goes. In a program it's listed
-as it is (`canBeInstalled: [withBrew]`) or called with what that program's
-package needs (`withOmarchy({ packageName: "mise-bin" })`); in a machine
-it's called with the programs it installs (`withBrew(just, vim)`).
+as it is (`installWith: [brewInstaller]`) or called with what that program's
+package needs (`omarchyInstaller({ packageName: "mise-bin" })`); in a machine
+it's called with the programs it installs (`brewInstaller(just, vim)`).
 
 The `upgrade` column is one command per installer, with no package in it:
 `loadout installer upgrade dnf` moves everything dnf manages, and there is no way to
@@ -136,7 +136,7 @@ installer("flatpak", {
 });
 ```
 
-A reference is its name, so every file keeps importing `withFlatpak` from
+A reference is its name, so every file keeps importing `flatpakInstaller` from
 `"loadout"` and gets yours. `versionRegex` reads the version as its first
 group and defaults to the first dotted number, so most installers never
 set it. `loadout program explain <program>` always says which one won:
@@ -153,15 +153,15 @@ Omarchy install, the Flathub remote before any flatpak. Say it once, on
 the installer, and every program installed through it waits for it:
 
 ```ts
-withBrew.needs(setupBrew);
-withOmarchy.needs(omarchyPackageLists);
-withFlatpak.needs(flathubRemote);
+brewInstaller.needs(setupBrew);
+omarchyInstaller.needs(omarchyPackageLists);
+flatpakInstaller.needs(flathubRemote);
 ```
 
 It works on built-ins too, without redefining them. The needed program
 must be installed on the machine like any other (a machine that installs
 through brew installs `setup-brew` too), and it's exempt from its own
-installer's rule: `flathub-remote` is itself installed with `withFlatpak`.
+installer's rule: `flathub-remote` is itself installed with `flatpakInstaller`.
 Programs with nothing between them install in name order, so anything that
 must come first says so.
 
@@ -174,28 +174,28 @@ it first may install through it too:
 
 ```ts
 // loadouts/private_dot_local/share/.flatpak.loadout.ts
-import { program, withFlatpak, withOmarchy } from "loadout";
+import { flatpakInstaller, omarchyInstaller, program } from "loadout";
 
 export const flatpakProgram = program("flatpak", {
   description: "flatpak app runtime",
-  canBeInstalled: [
+  installWith: [
     // So a plan installing it may install flatpaks after it.
-    withOmarchy({ addsToPath: { flatpak: true } }),
+    omarchyInstaller({ addsToPath: { flatpak: true } }),
   ],
 });
 
 export const flathubRemote = program("flathub-remote", {
   description: "flathub flatpak remote (user)",
-  canBeInstalled: [
+  installWith: [
     // A remote, not an app: its neededBinary comes from flatpak, the rest is its own.
-    withFlatpak({
+    flatpakInstaller({
       installCommand: "flatpak --user remote-add --if-not-exists flathub …",
       isInstalled: "x=$(flatpak --user remotes --columns=name) && printf '%s\\n' \"$x\" | grep -qx flathub",
     }),
   ],
 });
 
-withFlatpak.needs(flatpakProgram, flathubRemote);
+flatpakInstaller.needs(flatpakProgram, flathubRemote);
 ```
 
 ```console
@@ -218,13 +218,13 @@ isn't on PATH.
 ```ts
 export const setupBrew = program("setup-brew", {
   description: "Homebrew installed and owned by the login user",
-  canBeInstalled: [
-    withCustomSteps("linux", {
+  installWith: [
+    custom("linux", {
       module: () => import("./.loadout/setup-brew.ts"),
       needsSudo: true,
       addsToPath: { brew: "/home/linuxbrew/.linuxbrew/bin" },
     }),
-    withCustomSteps("macos", {
+    custom("macos", {
       installCommand: "…Homebrew's installer…",
       needsSudo: true,
       addsToPath: { brew: "/opt/homebrew/bin" },
@@ -232,7 +232,7 @@ export const setupBrew = program("setup-brew", {
   ],
 });
 
-withBrew.needs(setupBrew);
+brewInstaller.needs(setupBrew);
 ```
 
 Every command that goes through `brew` (installs, checks, `machine outdated`,
@@ -273,7 +273,7 @@ export const setupLibvirt = script("setup-libvirt", {
 
 `needsSudo: true` goes on a script, a way to install (it replaces its
 installer's), an installer or an outdated source. The built-in
-`withOmarchy` and `withOmarchyAur` already declare it. A step that needs
+`omarchyInstaller` and `omarchyAurInstaller` already declare it. A step that needs
 sudo without saying so still works: it just asks in the middle of the run,
 when sudo wants the password again.
 
@@ -286,28 +286,29 @@ any other setting:
 ```ts
 export const kitty = program("kitty", {
   description: "kitty terminal emulator",
-  canBeInstalled: [withDnfCopr({ copr: "solopasha/kitty" }), withOmarchy, withBrewCask],
+  installWith: [dnfCoprInstaller({ copr: "solopasha/kitty" }), omarchyInstaller, brewCaskInstaller],
 });
 
 export const code = program("code", {
   description: "Visual Studio Code",
-  canBeInstalled: [
+  installWith: [
     // a file beside this one; or the vendor's URL
-    withDnfRepo({ repofile: repoFile(".loadout/vscode.repo") }),
-    withOmarchy({ packageName: "visual-studio-code-bin" }),
+    dnfRepoInstaller({ repofile: repoFile(".loadout/vscode.repo") }),
+    omarchyInstaller({ packageName: "visual-studio-code-bin" }),
   ],
 });
 ```
 
 `repoFile(…)` is a path next to the file that declares it, checked like
 any other path. An installer that needs a value is always called with
-it: your editor marks a bare `withDnfCopr`. Your own
+it: your editor marks a bare `dnfCoprInstaller`. Your own
 installer declares `installerParams: ["tap"]` and uses `{tap}` in its
-commands like `{packageName}`, and programs pass it the same way:
+commands like `{packageName}`, and programs pass it the same way. You
+name the export; here it's `brewTap`:
 
 ```ts
 // loadouts/private_dot_config/.homebrew/.homebrew.loadout.ts
-export const withBrewTap = installer("brew-tap", {
+export const brewTap = installer("brew-tap", {
   installerParams: ["tap"],
   neededBinary: "brew",
   installCommand: runFile(".loadout/brew-taps.ts", "install", "{tap}", "{tap}/{packageName}"),
@@ -318,11 +319,11 @@ export const withBrewTap = installer("brew-tap", {
 ```ts
 // loadouts/private_dot_config/.terraform.loadout.ts
 import { program } from "loadout";
-import { withBrewTap } from "./.homebrew/.homebrew.loadout.ts";
+import { brewTap } from "./.homebrew/.homebrew.loadout.ts";
 
 export const terraform = program("terraform", {
   description: "HashiCorp Terraform",
-  canBeInstalled: [withBrewTap({ tap: "hashicorp/tap" })],
+  installWith: [brewTap({ tap: "hashicorp/tap" })],
 });
 ```
 
@@ -336,28 +337,28 @@ taps went this way
 ## 3. When a program deviates: its ways to install
 
 A program lists the ways it can be installed, in order: installers as
-they are (`canBeInstalled: [withOmarchy]`), an installer called with
+they are (`installWith: [omarchyInstaller]`), an installer called with
 settings for one that deviates right where it's named, and
-`withCustomSteps(…)` for a way of its own. Every setting is optional and
+`custom(…)` for a way of its own. Every setting is optional and
 falls back to the installer, so you override exactly what deviates:
 
 ```ts
 export const stremio = program("stremio", {
   description: "Stremio media center",
   // package id ≠ program name; the rest derives
-  canBeInstalled: [withFlatpak({ packageName: "com.stremio.Stremio" })],
+  installWith: [flatpakInstaller({ packageName: "com.stremio.Stremio" })],
 });
 
 // A virtual provide: its own check, the rest derives.
 export const zlibDevel = program("zlib-devel", {
-  canBeInstalled: [withDnf({ versionCommand: "rpm -q --whatprovides zlib-devel" })],
+  installWith: [dnfInstaller({ versionCommand: "rpm -q --whatprovides zlib-devel" })],
 });
 
 export const firefox = program("firefox", {
   description: "Firefox browser",
-  canBeInstalled: [
+  installWith: [
     // Its own install command; the check derives.
-    withDnf({ installCommand: runFile(".loadout/install-firefox.ts"), needsSudo: true }),
+    dnfInstaller({ installCommand: runFile(".loadout/install-firefox.ts"), needsSudo: true }),
   ],
 });
 ```
@@ -370,14 +371,14 @@ A program installed without any package manager gets a way of its own:
 ```ts
 export const ngrok = program("ngrok", {
   description: "ngrok tunnel",
-  canBeInstalled: [withCustomSteps({ module: () => import("./.loadout/install-ngrok.ts"), versionCommand: "ngrok version" })],
+  installWith: [custom({ module: () => import("./.loadout/install-ngrok.ts"), versionCommand: "ngrok version" })],
   searchPath: ["$HOME/.local/bin"],  // where it lands, before a shell has it on PATH
 });
 ```
 
 A program with several of its own gives each a name, and machines pick one
-by calling the program with it: `withCustomSteps("linux", { … })` and
-`withCustomSteps("macos", { … })`, installed as `setupBrew("linux")`. A
+by calling the program with it: `custom("linux", { … })` and
+`custom("macos", { … })`, installed as `setupBrew("linux")`. A
 name the program doesn't have is an error in your editor and in compile.
 
 Commands are strings, handed to `sh` as written: a shell's `$HOME`,
@@ -427,18 +428,18 @@ The blueprint list, most-common first — match top-down, first fit wins:
 
 | Your case | Write | Live example |
 |---|---|---|
-| standard package | `canBeInstalled: [withBrew, withOmarchy]` | [ripgrep](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_config/.ripgrep.loadout.ts) |
-| different package id | `withFlatpak({ packageName: "app.id" })` | [stremio](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_config/.stremio.loadout.ts) |
-| special command, same installer | `withFlatpak({ installCommand: … })` | [flathub-remote](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_local/share/.flatpak.loadout.ts) |
-| vendor rpm repository | `withDnfRepo({ repofile: … })` | — |
-| a COPR | `withDnfCopr({ copr: … })` | — |
+| standard package | `installWith: [brewInstaller, omarchyInstaller]` | [ripgrep](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_config/.ripgrep.loadout.ts) |
+| different package id | `flatpakInstaller({ packageName: "app.id" })` | [stremio](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_config/.stremio.loadout.ts) |
+| special command, same installer | `flatpakInstaller({ installCommand: … })` | [flathub-remote](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_local/share/.flatpak.loadout.ts) |
+| vendor rpm repository | `dnfRepoInstaller({ repofile: … })` | — |
+| a COPR | `dnfCoprInstaller({ copr: … })` | — |
 | a third-party Homebrew tap | an installer with `installerParams` | [terraform](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_config/.terraform.loadout.ts) |
 | needs a prior step | separate program + `dependsOn: […]` | [workmux](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_config/workmux/.workmux.loadout.ts) |
-| every program of an installer needs it | `withOmarchy.needs(…)` | [omarchy-package-lists](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_config/.omarchy/.omarchy-package-lists.loadout.ts) |
+| every program of an installer needs it | `omarchyInstaller.needs(…)` | [omarchy-package-lists](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_config/.omarchy/.omarchy-package-lists.loadout.ts) |
 | a program installs an installer's tool | `addsToPath: { tool: true }` in its way (a folder when it's off PATH) | [flatpak](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_local/share/.flatpak.loadout.ts), [setup-brew](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_config/.homebrew/.homebrew.loadout.ts) |
 | install is a repo file, lands in a package manager | that installer called with `module` or `installCommand: runFile(…)` | [t2-arch-packages-repo](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/.etc/t2/.t2.loadout.ts) |
 | truth isn't in a package database | `isInstalled: …` or a `module` | [omarchy-package-lists](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_config/.omarchy/.omarchy-package-lists.loadout.ts), [intentional](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_config/.intentional/.intentional.loadout.ts) |
-| no package manager at all | `withCustomSteps({ … })` + `versionCommand` | [ngrok](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_config/private_ngrok/.ngrok.loadout.ts) |
+| no package manager at all | `custom({ … })` + `versionCommand` | [ngrok](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_config/private_ngrok/.ngrok.loadout.ts) |
 
 Longer install logic goes in a repo file, named by a `module` or a
 `runFile(…)` — its existence is checked when you compile and on **every
@@ -560,7 +561,7 @@ the program itself says how —
 ```ts
 export const claude = program("claude", {
   description: "Claude Code CLI",
-  canBeInstalled: [withCustomSteps({ installCommand: "curl -fsSL https://claude.ai/install.sh | bash" })],
+  installWith: [custom({ installCommand: "curl -fsSL https://claude.ai/install.sh | bash" })],
   searchPath: ["$HOME/.local/bin"],
   versionCommand: "claude --version",
   updates: () => import("./.loadout/outdated-claude.ts"),
@@ -706,8 +707,8 @@ export const dotfilesPush = script("dotfiles-push", {
 
   ```ts
   export const uv = program("uv", {
-    canBeInstalled: [
-      withCustomSteps({
+    installWith: [
+      custom({
         installCommand: "curl -LsSf https://astral.sh/uv/install.sh | sh",
         addsToPath: { uv: "$HOME/.local/bin" },
       }),
@@ -848,7 +849,7 @@ export const everydayCli = [yazi, fzf, starship, atuin, bat, eza, btop, fd, gitD
 
 ```ts
 // machines/profiles/omarchy.profile.loadout.ts
-import { profile, withBrew, withOmarchy } from "loadout";
+import { brewInstaller, omarchyInstaller, profile } from "loadout";
 import type { Data } from "../data.ts";
 import { everydayCli } from "./shared.loadout.ts";
 // … and the tools it names
@@ -856,8 +857,8 @@ import { everydayCli } from "./shared.loadout.ts";
 export const omarchyProfile = profile<Data>("omarchy", {
   data: { omarchy: true },
   install: [
-    withOmarchy(zsh, tmux, kitty, everydayCli),
-    withBrew(just, vim),
+    omarchyInstaller(zsh, tmux, kitty, everydayCli),
+    brewInstaller(just, vim),
     setupBrew("linux"),
     tpack("linux"),
     // only one way each: nothing to choose
@@ -872,7 +873,7 @@ export const omarchyProfile = profile<Data>("omarchy", {
 // machines/profiles/t2-macbook.profile.loadout.ts
 export const t2Macbook = profile<Data>("t2-macbook", {
   extends: [omarchyProfile],
-  install: [withOmarchy(solaar)],
+  install: [omarchyInstaller(solaar)],
   run: [
     sshKey("id_ed25519"),
     t2KeySwaps,
@@ -888,7 +889,7 @@ machine<Data>("t2-macbook-omarchy", {
 });
 ```
 
-- **`withOmarchy(programs…)`** in `install` installs each of those
+- **`omarchyInstaller(programs…)`** in `install` installs each of those
   programs through that installer. A program with only one way needs
   no installer — `ngrok` alone — and one with several, named on its own,
   is a compile error that lists them. One of its own named ways is the
@@ -967,13 +968,13 @@ than extend one.
   ```ts
   export const spotify = program("spotify", {
     description: "Spotify music streaming",
-    canBeInstalled: [withOmarchy, withBrewCask({ keepUnused: "for macOS; no Mac installs it yet" })],
+    installWith: [omarchyInstaller, brewCaskInstaller({ keepUnused: "for macOS; no Mac installs it yet" })],
   });
   ```
 
-  A way to install that no machine uses at all (ripgrep with `withApt`
+  A way to install that no machine uses at all (ripgrep with `aptInstaller`
   when none of your machines has apt) is never a warning: listing every
-  true way is what `canBeInstalled` is for. `keepUnused` goes on a
+  true way is what `installWith` is for. `keepUnused` goes on a
   profile, program, way to install, script or installer. Everything a
   profile kept unused installs counts as used, and `keepUnused` on
   something a machine does use is a warning too.
@@ -985,7 +986,7 @@ than extend one.
   export const stremio = program("stremio", {
     description: "Stremio media center",
     canWait: "a big Flathub download; nothing else needs it",
-    canBeInstalled: [withFlatpak({ packageName: "com.stremio.Stremio" })],
+    installWith: [flatpakInstaller({ packageName: "com.stremio.Stremio" })],
   });
   ```
 
@@ -1068,11 +1069,11 @@ loadout's editor support: the SDK's types and doc comments do the rest.
   line, unsaved buffers included:
 
   ```text
-  canBeInstalled: [withBrew, withOmarchyy],
-                             ~~~~~~~~~~~~ Cannot find name 'withOmarchyy'. Did you mean 'withOmarchy'?
+  installWith: [brewInstaller, omarchyInstallerr],
+                               ~~~~~~~~~~~~~~~~~ Cannot find name 'omarchyInstallerr'. Did you mean 'omarchyInstaller'?
   ```
 - **Everything completed**: inside `program("x", { ▮ })` you get its
-  settings, each with its documentation on hover; in `canBeInstalled: [▮]`
+  settings, each with its documentation on hover; in `installWith: [▮]`
   the installers, in `runAfter: [▮]` your programs and scripts, in a
   script's call its options, in a machine's `data: { ▮ }` your data
   settings. A reference from another file is imported for you as you
@@ -1089,7 +1090,7 @@ even without an editor, and lists the ones that do:
 
 ```console
 $ loadout repo compile
-error: loadouts/private_dot_config/.ripgrep.loadout.ts:3,24: program 'ripgrep' has no setting 'install' (its settings: description, tags, dependsOn, canBeInstalled, versionCommand, versionRegex, searchPath, outdatedCommand, upgradeCommand, updates, canWait, keepUnused)
+error: loadouts/private_dot_config/.ripgrep.loadout.ts:3,24: program 'ripgrep' has no setting 'install' (its settings: description, tags, dependsOn, installWith, versionCommand, versionRegex, searchPath, outdatedCommand, upgradeCommand, updates, canWait, keepUnused)
 ```
 
 `loadout repo init` sets it up: loadout's types are in

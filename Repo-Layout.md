@@ -88,7 +88,7 @@ repo({
 `repo()` takes nothing else: a setting it doesn't know is a compile error
 that lists the ones it does.
 
-The built-in installers need no declaring: `withDnf`, `withBrewCask` and the rest
+The built-in installers need no declaring: `dnfInstaller`, `brewCaskInstaller` and the rest
 come from `"loadout"` like everything else in the SDK. The SDK is inside
 loadout, and so is `"loadout/script"`, the scripts' SDK: loadout provides
 both whenever it runs your manifests or your scripts, so a repo always
@@ -122,7 +122,7 @@ refuses it too:
 
 ```console
 $ loadout repo compile
-error: loadouts/private_dot_config/zsh/.zsh.loadout.ts:6,62: ReferenceError: withOmarchyy is not defined
+error: loadouts/private_dot_config/zsh/.zsh.loadout.ts:6,62: ReferenceError: omarchyInstallerr is not defined
 ```
 
 The manifest language's own rules are checked where you declare
@@ -130,7 +130,7 @@ something, the same way: one line naming the file, line and column:
 
 ```console
 $ loadout repo compile
-error: machines/profiles/omarchy.profile.loadout.ts:11,31: profile 'omarchy' installs 'fd' without saying how (it has: brew, omarchy): call an installer with it (withBrew(…)) or it with one of its own ways
+error: machines/profiles/omarchy.profile.loadout.ts:11,31: profile 'omarchy' installs 'fd' without saying how (it has: brew, omarchy): call an installer with it (brewInstaller(…)) or it with one of its own ways
 ```
 
 What needs the whole picture is checked once everything is declared, one
