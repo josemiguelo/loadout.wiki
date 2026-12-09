@@ -658,13 +658,13 @@ export const dotfilesPush = script("dotfiles-push", {
   the `import()` names, so keep it a plain relative path. A module that a
   systemd unit or a hook also runs keeps those modes under `if
   (import.meta.main)`
-  ([omarchy-theme.ts](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/private_dot_config/tmux/.loadout/omarchy-theme.ts)).
+  ([omarchy-theme.ts](https://github.com/josemiguelo/.dotfiles/blob/master/loadouts/tmux/.loadout/omarchy-theme.ts)).
 
   For a few commands, `runCommand` and `checkCommand` say them inline.
   Both take a list too, which must all pass in order:
 
   ```ts
-  export const dotfilesCheckout = "$HOME/.local/share/chezmoi";
+  export const dotfilesCheckout = "$HOME/Repos/gh/josemiguelo/dotfiles/all_worktrees/master";
   export const dotfilesHttps = "https://github.com/josemiguelo/.dotfiles.git";
   export const dotfilesSsh = "git@github.com:josemiguelo/.dotfiles.git";
 
@@ -708,8 +708,13 @@ export const dotfilesPush = script("dotfiles-push", {
   `OutdatedItem`, `clonesBehind()` and `fastForward()` for outdated
   sources, `runStep(step)` for a file a command runs, and Bun Shell
   helpers like `outputOf`, `succeeds`, `isOnPath`, `read` and
-  `sudoWrite`. `runStep()` calls the step with the command's arguments;
-  a failure exits 1 with one line saying why:
+  `sudoWrite`. A script that writes its own path into a hook or a wrapper
+  takes it from `mainCheckoutPath(import.meta.path)`: the copy in the
+  repo's main checkout (a clone's own folder, or in a bare repo the
+  worktree of its default branch), so a hook installed while you try a
+  feature in a worktree keeps working once that worktree is gone.
+  `runStep()` calls the step with the command's arguments; a failure
+  exits 1 with one line saying why:
 
   ```ts
   #!/usr/bin/env bun
