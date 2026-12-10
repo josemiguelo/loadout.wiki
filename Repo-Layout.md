@@ -423,8 +423,10 @@ loadouts/tmux/
   merged, a loadout command there and an apply point it home. Each change
   to a command's file is live at once: no apply needed.
 - **Every loadout command keeps these scripts current**: a new file gets
-  one, a deleted file's goes, and they follow loadout if it moves. Apply to
-  put the change in `$HOME`.
+  one, a deleted file's goes, and they follow loadout if it moves. A script
+  keeps the loadout it names while that one is still there, so a loadout
+  you build and try against your repo leaves them alone. Apply to put the
+  change in `$HOME`.
 - **The folders of `into` take the names your tools already use**
   (`private_dot_local/bin/` when a tool ships one); with none, plain ones
   (`dot_local/bin/`).

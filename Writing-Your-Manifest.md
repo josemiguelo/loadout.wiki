@@ -704,7 +704,9 @@ export const dotfilesPush = script("dotfiles-push", {
 
   Files you run yourself can use it too, such as your own commands.
   `loadout bun <file>` runs a TypeScript file in a few milliseconds, with
-  `"loadout/script"` and your repo's `package.json` imports. The easy way
+  `"loadout/script"` and your repo's `package.json` imports. Unlike bun, it
+  ignores the `bunfig.toml` and `.env` of the folder you run it from, so a
+  command behaves the same in any project. The easy way
   to put such files in your PATH is the repo's
   [commands](Repo-Layout#commands-typescript-files-in-your-path):
 
