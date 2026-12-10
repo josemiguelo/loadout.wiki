@@ -117,9 +117,9 @@ $ curl -fsSL https://raw.githubusercontent.com/josemiguelo/loadout/master/instal
 ```
 
 One binary for linux-x64, linux-arm64, macos-arm64 and macos-x64, with
-nothing else to install. It's written in TypeScript and carries bun
-inside, which makes it about 70 MB (90 MB on Linux, where it needs glibc:
-musl distributions like Alpine can't run it). It shells out to your package managers
+nothing else to install. It's written in TypeScript and carries bun and
+chezmoi inside, which makes it about 110 MB (135 MB on Linux, where it
+needs glibc: musl distributions like Alpine can't run it). It shells out to your package managers
 and `git`, so those must be on `PATH`. That bun runs your manifests and
 scripts, so any machine can edit them: no Node, no npm. Already installed? `loadout
 self upgrade`.

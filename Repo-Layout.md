@@ -552,7 +552,9 @@ nothing to commit. `loadout repo init --configs` starts a repo set up this way. 
 ## Configs
 
 With `dotfiles` set, loadout reads your dotfiles through chezmoi, using that
-folder as chezmoi's source. Each top-level config is one entry: a folder
+folder as chezmoi's source. chezmoi comes with loadout, so there's nothing
+to install, and every machine runs the same version: `loadout chezmoi
+--version` says which, and a new loadout can bring a new one. Each top-level config is one entry: a folder
 under `~/.config` is named after the folder (`tmux`, `nvim`), anything else
 after its first path segment (`.zshenv`, `.local`). What exists is
 chezmoi's call: `.chezmoiignore` leaves a config out on a machine, and
@@ -583,8 +585,8 @@ drifted ones ticked; enter applies them.
 
 `config apply`, `machine sync` and the configs row stop when a file they'd replace was
 edited on this machine, and name it. Keep your edit with
-`loadout chezmoi re-add <file>`, or take the repo's with `loadout config apply --force`. Without chezmoi on PATH, the
-configs are **not checked**, and `machine status` says so once.
+`loadout chezmoi re-add <file>`, or take the repo's with `loadout config apply --force`. When chezmoi can't
+answer (a template error, say), the configs are **not checked**, and `machine status` says so once.
 
 ### Files outside `$HOME`
 
@@ -637,7 +639,10 @@ $ loadout config apply /keychron     # asks for your sudo password first
 ### `loadout chezmoi`
 
 `loadout chezmoi <command>` is chezmoi over your repo's configs, from any
-checkout (`loadout --repo <checkout> chezmoi …`). With tool folders it also
+checkout (`loadout --repo <checkout> chezmoi …`), with the chezmoi loadout
+carries. Your scripts find that one too: every command loadout runs has
+`chezmoi` on its PATH, as it has `bun`. Want plain `chezmoi` in your shell?
+Link it: `ln -s ~/.local/share/loadout/bin/chezmoi ~/.local/bin/chezmoi`. With tool folders it also
 keeps chezmoi and the folders in step:
 
 ```console
