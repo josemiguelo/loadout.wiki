@@ -377,6 +377,68 @@ Edit the files in the tool folders; for chezmoi's own commands that write
 the source (`re-add`, `add`, `chattr`, `forget`), use
 [`loadout chezmoi`](#loadout-chezmoi).
 
+### Commands: TypeScript files in your PATH
+
+A tool's own commands (tmux's `tmux-goto`, a `vpn-up`) can be TypeScript
+files in its folder. Declare where they are and where they land, once:
+
+```ts
+repo({
+  name: "my machines",
+  stateFolder: "machines/state",
+  dotfiles: {
+    tools: "loadouts/*",
+    home: ".chezmoi-home",
+    commands: { files: "loadouts/*/.loadout/bin/*.ts", into: ".local/bin" },
+  },
+});
+```
+
+```
+loadouts/tmux/
+  tmux.loadout.ts
+  .loadout/bin/tmux-goto.ts      → ~/.local/bin/tmux-goto
+```
+
+- **`files`** is a glob from the repo root. Each file it matches is a
+  command named after its file without the extension: `tmux-goto.ts` is
+  `tmux-goto`.
+- **`into`** is the folder they land in, relative to `$HOME`.
+- **The files need no `#!` line** and no executable bit. loadout writes a
+  small script for each into the home build, which chezmoi applies like any
+  other file:
+
+  ```sh
+  #!/bin/sh
+  # Written by loadout for the command tmux-goto from loadouts/tmux/.loadout/bin/tmux-goto.ts; don't edit.
+  exec '/home/you/.local/bin/loadout' bun '/home/you/dotfiles/loadouts/tmux/.loadout/bin/tmux-goto.ts' "$@"
+  ```
+
+  It runs your file with [`loadout bun`](Writing-Your-Manifest#4-scripts-the-non-package-half-of-a-loadout),
+  in a few milliseconds, with `"loadout/script"` and your `package.json`
+  imports, from any terminal, tmux or window manager, whatever its PATH.
+- **It always runs your main checkout's copy**, even when you compile in a
+  feature worktree, so removing the worktree breaks nothing. Only a command
+  the main checkout doesn't have yet runs from the worktree; once it's
+  merged, a loadout command there and an apply point it home. Each change
+  to a command's file is live at once: no apply needed.
+- **Every loadout command keeps these scripts current**: a new file gets
+  one, a deleted file's goes, and they follow loadout if it moves. Apply to
+  put the change in `$HOME`.
+- **The folders of `into` take the names your tools already use**
+  (`private_dot_local/bin/` when a tool ships one); with none, plain ones
+  (`dot_local/bin/`).
+- A glob that matches nothing is a compile warning; a folder in a tool that
+  holds commands isn't.
+- **In a child repo**, its own commands run from the child's checkout and
+  its parent's from the parent's.
+
+Moving a command in: delete the copy a tool ships in `home/`
+(`private_dot_local/bin/executable_tmux-goto`), or compile says both land
+the same file; its `#!` header can go too. Commands need loadout 1.2.0 or
+later (`minLoadoutVersion: "1.2.0"`); an older one refuses the setting by
+name.
+
 ### Moving an existing repo in
 
 Tools move one at a time; nothing on your other machines changes but a
@@ -617,6 +679,10 @@ $ loadout chezmoi source-path ~/.zshenv         # the tool's file, not the build
 | `~/.x is in both a and b` / `… is dot_x in a and private_dot_x in b` | two tools land one file | keep it in one tool |
 | `tool <t> has root/, and dotfiles has no root to build it into` | a tool has `root/` | add `root: ".chezmoi-root"` to `dotfiles` |
 | `<t>: /home is in a home: it goes in home/` | `root/` holds a home path | move it to the tool's `home/` |
+| `~/.local/bin/x is private_dot_local/bin/executable_x in t and the command …/x.ts` | a tool still ships the command's file | delete the tool's copy |
+| `commands a/x.ts and b/x.ts share the name x` | two command files, one name | rename one |
+| `command …/x y.ts is named 'x y', and a command's name is …` | a name a shell can't carry | rename it: letters, digits and `. _ + -` |
+| `chezmoi wrote .chezmoi-home/…/executable_x, where loadout keeps the command x` | a plain `chezmoi re-add` or `merge` over a command | delete the build's file, and change the command's `.ts` instead |
 
 ## State
 

@@ -702,6 +702,31 @@ export const dotfilesPush = script("dotfiles-push", {
   loadout (`loadout self upgrade`). It's loadout's own: your shells keep
   whatever bun you install (mise, brew), at whatever version.
 
+  Files you run yourself can use it too, such as your own commands.
+  `loadout bun <file>` runs a TypeScript file in a few milliseconds, with
+  `"loadout/script"` and your repo's `package.json` imports. The easy way
+  to put such files in your PATH is the repo's
+  [commands](Repo-Layout#commands-typescript-files-in-your-path):
+
+  ```ts
+  dotfiles: {
+    tools: "loadouts/*",
+    home: ".chezmoi-home",
+    commands: { files: "loadouts/*/.loadout/bin/*.ts", into: ".local/bin" },
+  },
+  ```
+
+  For a file outside them, these two lines make it run that way, even from
+  a terminal, tmux or window manager whose PATH lacks `~/.local/bin`:
+
+  ```ts
+  #!/bin/sh
+  // 2>/dev/null; exec "$HOME/.local/bin/loadout" bun "$0" "$@"
+  import { isOnPath } from "loadout/script";
+  ```
+
+  `sh` runs the second line, and TypeScript reads it as a comment.
+
   A script in TypeScript gets loadout's side of the deal from
   `"loadout/script"` (inside loadout like the manifests' SDK, and typed by
   the same `node_modules/@types/loadout`): `env` for what loadout sets,
