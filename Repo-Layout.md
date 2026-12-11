@@ -758,13 +758,17 @@ finds the parent at its `path`.
   `machine sync` pulls the parent and compiles the child when that happens, and
   commits the lock with the state. The child's machine needs nothing but
   loadout for that.
+- **Your editor** gets loadout's types in both checkouts: compile and every
+  command on the child write `node_modules/@types/loadout` into the
+  parent's too (git ignores it, and it's the same in every repo). Run
+  `bun install` once in each checkout for bun's types.
 - **Dotfiles** come from both repos: the parent's `loadouts/` and the
   child's, applied in that order. A file both repos manage is refused, by
   name. A plain `chezmoi apply` applies the parent's, rendered for the
   child's machine through `LOADOUT_REPO`; `loadout config apply` applies both.
   When the parent uses tool folders, the child builds them into its own
-  `.loadout-parent/` (add it to the child's `.gitignore`): nothing is ever
-  written in the parent. A plain `chezmoi apply` then reads the parent's own
+  `.loadout-parent/` (add it to the child's `.gitignore`): nothing of the
+  child's is ever written in the parent. A plain `chezmoi apply` then reads the parent's own
   build, which only a loadout command run on the parent refreshes
   (`loadout --repo <parent> machine explain`), so prefer `loadout config apply`.
   `loadout chezmoi` in the child covers the child's own files.
