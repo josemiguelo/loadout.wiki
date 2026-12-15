@@ -517,7 +517,8 @@ and the machine gets a file of its own, `machines/new-mac.loadout.ts`.
 The new machine itself compiles nothing: it reads the committed lock.
 `machine new` refuses to start if anything is unmapped or a required
 package manager is missing — errors before actions, with the fix in the
-message. Setup-only bootstraps (like the first dotfiles clone) run here and
+message. `machine status`, `sync` and `config apply` refuse a machine the
+repo doesn't declare too, and write nothing: declare it first. Setup-only bootstraps (like the first dotfiles clone) run here and
 then never bother you again. What's marked `canWait` (the big downloads, the
 builds from source) comes last, once the machine is usable and every
 question has been asked: walk away, or stop it and run `machine new`
