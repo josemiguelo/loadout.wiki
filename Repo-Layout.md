@@ -698,6 +698,19 @@ what loadout observed on that machine — written by `machine status`, committed
 `machine sync`, compared by `machine diff`. Nothing hand-edited goes
 there, or in the lock.
 
+Only a machine the repo declares gets one. Point loadout at the wrong repo
+and it says so, and writes nothing:
+
+```
+$ loadout --repo ~/dotfiles machine status     # LOADOUT_MACHINE=other-box
+error: machine 'other-box' is not declared in the repo /home/you/dotfiles (it declares: laptop, desktop): nothing was written. Check --repo / $LOADOUT_REPO and --machine / $LOADOUT_MACHINE point at the right ones, or declare it (machine "other-box" { … }) and run: loadout repo compile
+```
+
+That holds for `machine status`, `machine sync`, `config apply` and
+`installer upgrade`. `machine status --no-write` still looks, with a warning.
+`machine status` and `machine diff` also warn about a state file whose machine
+the repo doesn't declare: delete it, or declare the machine.
+
 ## A private child repo
 
 A public repo can't hold what one machine must keep private: a work
@@ -729,13 +742,13 @@ Its manifests import the parent's declarations from the parent's checkout
 through the `"parent/…"` alias in its `tsconfig.json`, typed like its own:
 
 ```ts
-// machines/work-mac.loadout.ts
+// machines/other-box.loadout.ts
 import { machine } from "loadout";
 import type { Data } from "parent/machines/data.ts";
 import { macos } from "parent/machines/profiles/macos.profile.loadout.ts";
 import { workCli } from "../loadouts/private_dot_config/.work-cli.loadout.ts";
 
-machine<Data>("work-mac", {
+machine<Data>("other-box", {
   extends: [macos],     // the parent's profile
   data: { work: true }, // the parent's data schema
   install: [workCli],   // a program of the child's
